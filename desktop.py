@@ -19,6 +19,7 @@ def data_directory():
 DATA_DIR = data_directory()
 LOG_FILE = DATA_DIR / "startup.log"
 os.environ["DATABASE_PATH"] = str(DATA_DIR / "nova_games.db")
+os.environ["NOVA_DESKTOP_MODE"] = "1"
 
 logging.basicConfig(
     filename=str(LOG_FILE),
