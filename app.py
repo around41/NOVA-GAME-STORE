@@ -2,12 +2,14 @@ import os, secrets, hashlib, hmac, sqlite3
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
 
 DB = os.getenv("DATABASE_PATH", "nova_games.db")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 app = FastAPI(title="NOVA GAME STORE")
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 def db():
     con = sqlite3.connect(DB)
