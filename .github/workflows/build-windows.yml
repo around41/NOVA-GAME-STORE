@@ -1,0 +1,25 @@
+name: Build Windows EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop.py'
+      - 'requirements.txt'
+      - '.github/workflows/build-windows.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install build tools
+        run: python -m pip install --upgrade pip pywebview pyinstaller
+      - name: Build EXE
+        run: pyinstaller --noconfirm --onefile --windowed --name NOVA-GAME-STORE desktop.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-GAME-STORE-Windows
+          path: dist/NOVA-GAME-STORE.exe
