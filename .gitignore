@@ -1,0 +1,8 @@
+.venv/
+.venv-build/
+__pycache__/
+*.pyc
+*.db
+build/
+dist/
+*.spec
