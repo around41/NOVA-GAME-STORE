@@ -1,4 +1,4 @@
-import os, secrets, hashlib, hmac, sqlite3
+import os, secrets, hashlib, hmac, sqlite3, sys
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse
@@ -6,10 +6,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import requests
 
-DB = os.getenv("DATABASE_PATH", "nova_games.db")
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+STATIC_DIR = BASE_DIR / "static"
+DB = os.getenv("DATABASE_PATH", str(Path.cwd() / "nova_games.db"))
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 app = FastAPI(title="NOVA GAME STORE")
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 def db():
     con = sqlite3.connect(DB)
@@ -38,9 +40,13 @@ def startup():
     con.commit()
     con.close()
 
+@app.get("/health")
+def health():
+    return {"ok": True, "service": "NOVA GAME STORE"}
+
 @app.get("/", response_class=HTMLResponse)
 def home():
-    return Path("static/index.html").read_text(encoding="utf-8")
+    return (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 
 @app.get("/api/games")
 def games(q: str = "", limit: int = 100, offset: int = 0):
