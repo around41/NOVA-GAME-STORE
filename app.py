@@ -82,39 +82,74 @@ def login(data: Register):
         raise HTTPException(401, "Неверный логин или пароль")
     return {"ok": True, "username": data.username}
 
-@app.post("/api/admin/sync")
-def sync_catalog(x_admin_token: str = Header(default="")):
-    if not ADMIN_TOKEN or not hmac.compare_digest(x_admin_token, ADMIN_TOKEN):
-        raise HTTPException(403, "Admin token required")
+def _sync_catalog():
     con = db()
     imported = 0
     pages = 0
     try:
         for page in range(1, 101):
-            response = requests.get("https://steamspy.com/api.php",
-                params={"request":"all","page":page}, timeout=25)
+            response = requests.get(
+                "https://steamspy.com/api.php",
+                params={"request": "all", "page": page},
+                timeout=25,
+                headers={"User-Agent": "NOVA-GAME-STORE/0.6"},
+            )
             response.raise_for_status()
             payload = response.json()
             if not isinstance(payload, dict) or not payload:
                 break
             batch = []
             for key, game in payload.items():
-                try: appid = int(game.get("appid", key))
-                except (TypeError, ValueError): continue
+                try:
+                    appid = int(game.get("appid", key))
+                except (TypeError, ValueError):
+                    continue
                 name = str(game.get("name") or "").strip()
-                if not name or name.lower() == "qa game": continue
-                batch.append((appid, name, game.get("developer"), game.get("publisher"),
-                              int(game.get("score_rank") or 0),
-                              f"https://store.steampowered.com/app/{appid}/", "SteamSpy"))
-            con.executemany("""INSERT INTO games(appid,name,developer,publisher,score_rank,store_url,source)
+                if not name or name.lower() == "qa game":
+                    continue
+                batch.append((
+                    appid, name, game.get("developer"), game.get("publisher"),
+                    int(game.get("score_rank") or 0),
+                    f"https://store.steampowered.com/app/{appid}/", "SteamSpy"
+                ))
+            con.executemany(
+                """INSERT INTO games(appid,name,developer,publisher,score_rank,store_url,source)
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET
                 name=excluded.name, developer=excluded.developer, publisher=excluded.publisher,
-                score_rank=excluded.score_rank, store_url=excluded.store_url""", batch)
+                score_rank=excluded.score_rank, store_url=excluded.store_url""",
+                batch,
+            )
             con.commit()
-            imported += len(batch); pages += 1
-            if len(batch) == 0: break
+            imported += len(batch)
+            pages += 1
+            if not batch:
+                break
         total = con.execute("SELECT COUNT(*) FROM games").fetchone()[0]
-        return {"ok": True, "pages": pages, "processed": imported, "unique_games_in_database": total,
-                "target": 10000, "target_reached": total >= 10000}
+        return {
+            "ok": True, "pages": pages, "processed": imported,
+            "unique_games_in_database": total, "target": 10000,
+            "target_reached": total >= 10000,
+        }
     finally:
         con.close()
+
+
+@app.post("/api/sync")
+def desktop_sync():
+    # This endpoint is enabled only in the desktop EXE, whose API binds to loopback.
+    if os.getenv("NOVA_DESKTOP_MODE") != "1":
+        raise HTTPException(404, "Not found")
+    try:
+        return _sync_catalog()
+    except requests.RequestException as exc:
+        raise HTTPException(502, f"SteamSpy request failed: {exc}")
+
+
+@app.post("/api/admin/sync")
+def sync_catalog(x_admin_token: str = Header(default="")):
+    if not ADMIN_TOKEN or not hmac.compare_digest(x_admin_token, ADMIN_TOKEN):
+        raise HTTPException(403, "Admin token required")
+    try:
+        return _sync_catalog()
+    except requests.RequestException as exc:
+        raise HTTPException(502, f"SteamSpy request failed: {exc}")
