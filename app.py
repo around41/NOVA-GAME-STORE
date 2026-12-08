@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-import requests
+import requests, threading, uuid, urllib.parse
 
 BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 STATIC_DIR = BASE_DIR / "static"
@@ -14,6 +14,10 @@ WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"
 TARGET_GAMES = 50000
 PAGE_SIZE = 1000
 PAGES_PER_SYNC = 5
+DOWNLOAD_DIR = Path(os.getenv('NOVA_DOWNLOAD_DIR', str(Path.home() / 'Downloads' / 'NOVA GAME STORE')))
+ALLOWED_DOWNLOAD_HOSTS = {x.strip().lower() for x in os.getenv('NOVA_DOWNLOAD_ALLOWED_HOSTS','').split(',') if x.strip()}
+download_jobs = {}
+download_lock = threading.Lock()
 HEADERS = {
     "User-Agent": "NOVA-GAME-STORE/0.7 (game catalogue; contact: project repository)",
     "Accept": "application/sparql-results+json",
@@ -28,7 +32,10 @@ def db():
     con.execute("""CREATE TABLE IF NOT EXISTS games (
         appid INTEGER PRIMARY KEY, name TEXT NOT NULL, developer TEXT,
         publisher TEXT, score_rank INTEGER DEFAULT 0, store_url TEXT,
-        source TEXT DEFAULT 'Open game data')""")
+        source TEXT DEFAULT 'Open game data', download_url TEXT, download_filename TEXT)""")
+    columns = {r["name"] for r in con.execute("PRAGMA table_info(games)")}
+    if "download_url" not in columns: con.execute("ALTER TABLE games ADD COLUMN download_url TEXT")
+    if "download_filename" not in columns: con.execute("ALTER TABLE games ADD COLUMN download_filename TEXT")
     con.execute("""CREATE TABLE IF NOT EXISTS users (
         username TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL)""")
     con.execute("""CREATE TABLE IF NOT EXISTS favorites (
@@ -94,6 +101,85 @@ def login(data: Register):
     if not row or not hmac.compare_digest(row["password_hash"], password_hash(data.password, row["salt"])):
         raise HTTPException(401, "Неверный логин или пароль")
     return {"ok": True, "username": data.username}
+
+
+def validate_download_url(url):
+    parsed = urllib.parse.urlparse(url or "")
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or host not in ALLOWED_DOWNLOAD_HOSTS:
+        raise HTTPException(400, "Нет проверенной прямой ссылки от разрешённого издателя.")
+    return parsed
+
+@app.post("/api/admin/games/{appid}/download")
+def set_download(appid: int, payload: dict, x_admin_token: str = Header(default="")):
+    if not ADMIN_TOKEN or not hmac.compare_digest(x_admin_token, ADMIN_TOKEN):
+        raise HTTPException(403, "Admin token required")
+    url = str(payload.get("url", "")).strip()
+    validate_download_url(url)
+    filename = Path(str(payload.get("filename", "")).strip()).name or f"game-{appid}.installer"
+    con = db()
+    cur = con.execute("UPDATE games SET download_url=?, download_filename=? WHERE appid=?", (url, filename, appid))
+    con.commit()
+    con.close()
+    if not cur.rowcount: raise HTTPException(404, "Игра не найдена")
+    return {"ok": True}
+
+def download_worker(job_id, url, filename):
+    job = download_jobs[job_id]
+    DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    target = DOWNLOAD_DIR / Path(filename).name
+    temp = DOWNLOAD_DIR / (target.name + "." + job_id + ".part")
+    try:
+        with requests.get(url, headers=HEADERS, stream=True, timeout=(15,60), allow_redirects=False) as response:
+            response.raise_for_status()
+            total = int(response.headers.get("content-length", "0") or 0)
+            done = 0
+            with open(temp, "wb") as out:
+                for chunk in response.iter_content(1024 * 1024):
+                    if job["cancel"]: raise InterruptedError()
+                    if chunk:
+                        out.write(chunk)
+                        done += len(chunk)
+                        job["downloaded"] = done
+                        job["total"] = total
+                        job["progress"] = round(done * 100 / total, 1) if total else 0
+        temp.replace(target)
+        job.update(status="completed", progress=100, path=str(target))
+    except InterruptedError:
+        job["status"] = "cancelled"
+        temp.unlink(missing_ok=True)
+    except Exception as exc:
+        job.update(status="error", error=str(exc))
+        temp.unlink(missing_ok=True)
+
+@app.post("/api/downloads/{appid}")
+def start_download(appid: int):
+    con = db()
+    game = con.execute("SELECT name,download_url,download_filename FROM games WHERE appid=?", (appid,)).fetchone()
+    con.close()
+    if not game: raise HTTPException(404, "Игра не найдена")
+    if not game["download_url"]: raise HTTPException(409, "Прямая загрузка для этой игры пока не предоставлена издателем.")
+    validate_download_url(game["download_url"])
+    job_id = uuid.uuid4().hex[:12]
+    filename = game["download_filename"] or ("game-" + str(appid) + ".installer")
+    with download_lock:
+        download_jobs[job_id] = {"id":job_id,"appid":appid,"name":game["name"],"filename":filename,
+            "status":"downloading","downloaded":0,"total":0,"progress":0,"cancel":False}
+    threading.Thread(target=download_worker,args=(job_id,game["download_url"],filename),daemon=True).start()
+    return {"ok":True,"id":job_id}
+
+@app.get("/api/downloads")
+def get_downloads():
+    with download_lock:
+        return {"downloads":[{k:v for k,v in j.items() if k != "cancel"} for j in download_jobs.values()]}
+
+@app.delete("/api/downloads/{job_id}")
+def stop_download(job_id: str):
+    with download_lock:
+        job = download_jobs.get(job_id)
+        if not job: raise HTTPException(404, "Загрузка не найдена")
+        job["cancel"] = True
+    return {"ok":True}
 
 def _sync_catalog():
     con = db()
