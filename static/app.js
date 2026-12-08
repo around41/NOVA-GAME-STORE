@@ -1,59 +1,8 @@
-const gamesEl = document.querySelector('#games');
-const totalEl = document.querySelector('#total');
-const q = document.querySelector('#q');
-const statusEl = document.querySelector('#status');
-
-function esc(s) {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
-
-async function load() {
-  gamesEl.innerHTML = '<p class="muted">Загружаем каталог...</p>';
-  try {
-    const r = await fetch('/api/games?q=' + encodeURIComponent(q.value));
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const d = await r.json();
-    totalEl.textContent = Number(d.total).toLocaleString('ru-RU');
-    gamesEl.innerHTML = d.games.length
-      ? d.games.map(g => '<article class="game"><h3>' + esc(g.name) +
-        '</h3><p>' + esc(g.developer || 'Разработчик не указан') +
-        '</p><a target="_blank" rel="noopener" href="' + esc(g.store_url || '#') +
-        '">КАРТОЧКА ИГРЫ ↗</a></article>').join('')
-      : '<p class="muted">Каталог пока пуст. Нажми «ЗАГРУЗИТЬ ИГРЫ», чтобы добавить реальные записи.</p>';
-  } catch (e) {
-    gamesEl.innerHTML = '<p class="muted">Не удалось загрузить каталог. Проверь подключение.</p>';
-  }
-}
-
-async function syncCatalog() {
-  const button = document.querySelector('#refresh');
-  button.disabled = true;
-  button.textContent = 'ЗАГРУЗКА...';
-  statusEl.textContent = 'Получаем открытые сведения об играх. Одна загрузка добавляет до 5 000 записей и может занять несколько минут...';
-  try {
-    const r = await fetch('/api/sync', { method: 'POST' });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.detail || ('HTTP ' + r.status));
-    statusEl.textContent = 'Новых записей в этом цикле: ' +
-      Number(data.processed).toLocaleString('ru-RU') +
-      '. Всего уникальных игр: ' +
-      Number(data.unique_games_in_database).toLocaleString('ru-RU') +
-      '. Цель: 50 000.' +
-      (data.target_reached ? ' Цель достигнута!' : ' Нажми «ЗАГРУЗИТЬ ИГРЫ» ещё раз для следующей партии.');
-    q.value = '';
-    await load();
-  } catch (e) {
-    statusEl.textContent = 'Загрузка не завершена: ' + e.message +
-      '. Попробуй ещё раз позже.';
-  } finally {
-    button.disabled = false;
-    button.textContent = 'ЗАГРУЗИТЬ ИГРЫ';
-  }
-}
-
-document.querySelector('#search').onclick = load;
-document.querySelector('#refresh').onclick = syncCatalog;
-q.addEventListener('keydown', e => { if (e.key === 'Enter') load(); });
-load();
+const gamesEl=document.querySelector('#games'),totalEl=document.querySelector('#total'),q=document.querySelector('#q'),statusEl=document.querySelector('#status'),downloadsEl=document.querySelector('#downloads');
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function load(){gamesEl.innerHTML='<p class="muted">Загружаем каталог...</p>';try{const r=await fetch('/api/games?q='+encodeURIComponent(q.value));if(!r.ok)throw Error();const d=await r.json();totalEl.textContent=Number(d.total).toLocaleString('ru-RU');gamesEl.innerHTML=d.games.length?d.games.map(g=>'<article class="game"><h3>'+esc(g.name)+'</h3><p>'+esc(g.developer||'Разработчик не указан')+'</p>'+(g.download_url?'<button class="download-btn" onclick="startGameDownload('+Number(g.appid)+')">СКАЧАТЬ В NOVA</button>':'<span class="unavailable">ПРЯМАЯ ЗАГРУЗКА ПОКА НЕДОСТУПНА</span>')+'<a target="_blank" rel="noopener" href="'+esc(g.store_url||'#')+'">ИНФОРМАЦИЯ ОБ ИГРЕ ↗</a></article>').join(''):'<p class="muted">Каталог пока пуст. Нажми «ЗАГРУЗИТЬ ИГРЫ».</p>';}catch(e){gamesEl.innerHTML='<p class="muted">Не удалось загрузить каталог.</p>';}}
+async function syncCatalog(){const b=document.querySelector('#refresh');b.disabled=true;b.textContent='ЗАГРУЗКА...';statusEl.textContent='Получаем открытые сведения об играх...';try{const r=await fetch('/api/sync',{method:'POST'}),d=await r.json();if(!r.ok)throw Error(d.detail||'Ошибка');statusEl.textContent='Новых записей: '+d.processed+'. Всего: '+d.unique_games_in_database+'. Цель: 50 000. Нажми ещё раз для следующей партии.';q.value='';await load();}catch(e){statusEl.textContent='Импорт не завершён: '+e.message;}finally{b.disabled=false;b.textContent='ЗАГРУЗИТЬ ИГРЫ';}}
+async function startGameDownload(id){try{const r=await fetch('/api/downloads/'+id,{method:'POST'}),d=await r.json();if(!r.ok)throw Error(d.detail||'Ошибка');await refreshDownloads();}catch(e){statusEl.textContent=e.message;}}
+async function cancelGameDownload(id){await fetch('/api/downloads/'+encodeURIComponent(id),{method:'DELETE'});await refreshDownloads();}
+async function refreshDownloads(){try{const r=await fetch('/api/downloads'),d=await r.json();downloadsEl.innerHTML=d.downloads.length?d.downloads.map(x=>'<div class="download-row"><b>'+esc(x.name)+'</b><span>'+esc(x.status)+'</span><progress max="100" value="'+(x.progress||0)+'"></progress><small>'+Number(x.downloaded||0).toLocaleString('ru-RU')+' байт'+(x.total?' / '+Number(x.total).toLocaleString('ru-RU')+' байт':'')+'</small>'+(x.status==='downloading'?'<button onclick="cancelGameDownload(\''+esc(x.id)+'\')">ОТМЕНИТЬ</button>':x.status==='completed'?'<small>Сохранено: '+esc(x.path)+'</small>':'')+'</div>').join(''):'<p class="muted">Активных загрузок нет.</p>';}catch(e){}}
+document.querySelector('#search').onclick=load;document.querySelector('#refresh').onclick=syncCatalog;q.addEventListener('keydown',e=>{if(e.key==='Enter')load();});load();refreshDownloads();setInterval(refreshDownloads,1500);
