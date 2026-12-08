@@ -1,10 +1,17 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVA GAME STORE</title><link rel="stylesheet" href="/static/style.css"></head>
-<body><header><div class="logo">NOVA<span>GAME STORE</span></div><div class="tag">CYBER GAME HUB</div></header>
-<main><section class="hero"><p class="eyebrow">YOUR NEXT LEVEL STARTS HERE</p><h1>Игровая вселенная<br><b>NOVA</b></h1><p class="muted">Каталог игр, поиск и официальные страницы магазинов в одном месте.</p></section>
-<section class="toolbar"><input id="q" placeholder="Поиск игры..."><button id="search">НАЙТИ</button><button id="refresh">ОБНОВИТЬ</button></section>
-<p id="status" class="muted" role="status" aria-live="polite"></p>
-<div class="stats"><div><small>ИГР В КАТАЛОГЕ</small><strong id="total">0</strong></div><div><small>ЦЕЛЬ КАТАЛОГА</small><strong>50 000</strong></div><div><small>ДАННЫЕ</small><strong>ОТКРЫТЫЕ</strong></div></div>
-<section class="downloads-panel"><h2>ЦЕНТР ЗАГРУЗОК</h2><p class="muted">Загрузка разрешённых издателями установщиков прямо в NOVA.</p><div id="downloads" class="download-list"><p class="muted">Активных загрузок нет.</p></div></section><section id="games" class="games"><p class="muted">Загружаем каталог...</p></section>
-<footer>Каталог содержит сведения об играх и ссылки на их информационные страницы. NOVA не распространяет файлы игр без разрешения правообладателей.</footer></main>
-<script src="/static/app.js"></script></body></html>
+<body>
+<aside class="sidebar"><div class="brand">NOVA<span>GAME STORE</span></div><div class="side-label">ПЛАТФОРМА</div>
+<nav id="nav"><button class="nav active" data-tab="home">⌂ Главная</button><button class="nav" data-tab="catalog">▦ Каталог игр</button><button class="nav" data-tab="library">☆ Моя библиотека</button><button class="nav" data-tab="downloads">⇩ Загрузки</button><button class="nav" data-tab="profile">◉ Профиль</button></nav>
+<div class="side-bottom"><div class="online-dot"></div> NOVA SYSTEM <small>DESKTOP EDITION</small></div></aside>
+<div class="app"><header><div class="mobile-brand">NOVA <b>GAME STORE</b></div><div class="header-right"><span class="status-pill">● СИСТЕМА АКТИВНА</span><button class="profile-shortcut" data-go="profile" id="user-shortcut">ВОЙТИ ↗</button></div></header>
+<main>
+<section class="view active" id="view-home"><div class="hero"><p class="eyebrow">WELCOME TO YOUR GAME UNIVERSE</p><h1>ТВОЯ ИГРОВАЯ<br><span>ВСЕЛЕННАЯ</span></h1><p class="muted">Открывай игры, собирай личную библиотеку и следи за загрузками.</p><div class="hero-actions"><button class="primary" data-go="catalog">ОТКРЫТЬ КАТАЛОГ</button><button class="secondary" data-go="profile">МОЙ ПРОФИЛЬ</button></div></div>
+<div class="stats"><div><small>ИГР В КАТАЛОГЕ</small><strong id="total">0</strong></div><div><small>ЦЕЛЬ КАТАЛОГА</small><strong>50 000</strong></div><div><small>МОЯ БИБЛИОТЕКА</small><strong id="fav-count">0</strong></div></div>
+<div class="section-head"><div><p class="eyebrow">DISCOVER</p><h2>ПОПУЛЯРНЫЕ В КАТАЛОГЕ</h2></div><button class="text-btn" data-go="catalog">ВЕСЬ КАТАЛОГ →</button></div><div id="home-games" class="games"><p class="muted">Загрузка...</p></div></section>
+<section class="view" id="view-catalog"><div class="page-head"><p class="eyebrow">EXPLORE THE UNIVERSE</p><h1>КАТАЛОГ ИГР</h1><p class="muted">Ищи игры и добавляй понравившиеся в свою библиотеку.</p></div><div class="toolbar"><input id="q" placeholder="Название игры или разработчик..."><button id="search" class="primary">НАЙТИ</button><button id="refresh" class="secondary">ЗАГРУЗИТЬ ЕЩЁ ИГРЫ</button></div><p id="status" class="muted" role="status" aria-live="polite"></p><div id="games" class="games"><p class="muted">Загружаем каталог...</p></div><div class="pager"><button id="more" class="secondary">ПОКАЗАТЬ ЕЩЁ</button></div></section>
+<section class="view" id="view-library"><div class="page-head"><p class="eyebrow">YOUR COLLECTION</p><h1>МОЯ БИБЛИОТЕКА</h1><p class="muted">Избранные игры, сохранённые в твоём профиле.</p></div><div id="library-games" class="games"><p class="muted">Войди в профиль, чтобы открыть библиотеку.</p></div></section>
+<section class="view" id="view-downloads"><div class="page-head"><p class="eyebrow">DOWNLOAD CENTER</p><h1>ЦЕНТР ЗАГРУЗОК</h1><p class="muted">Прогресс установщиков, опубликованных с разрешения издателей.</p></div><div id="downloads" class="download-list"><p class="muted">Активных загрузок нет.</p></div></section>
+<section class="view" id="view-profile"><div class="page-head"><p class="eyebrow">PLAYER ACCOUNT</p><h1>ПРОФИЛЬ ИГРОКА</h1><p class="muted">Создай аккаунт NOVA или войди в существующий.</p></div><div id="profile-content" class="auth-card"></div></section>
+<footer>NOVA GAME STORE · Каталог игровой информации. Файлы игр доступны только по разрешённым издателями ссылкам.</footer>
+</main></div><script src="/static/app.js"></script></body></html>
