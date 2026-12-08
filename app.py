@@ -18,6 +18,7 @@ DOWNLOAD_DIR = Path(os.getenv('NOVA_DOWNLOAD_DIR', str(Path.home() / 'Downloads'
 ALLOWED_DOWNLOAD_HOSTS = {x.strip().lower() for x in os.getenv('NOVA_DOWNLOAD_ALLOWED_HOSTS','').split(',') if x.strip()}
 download_jobs = {}
 download_lock = threading.Lock()
+user_sessions = {}
 HEADERS = {
     "User-Agent": "NOVA-GAME-STORE/0.7 (game catalogue; contact: project repository)",
     "Accept": "application/sparql-results+json",
@@ -91,7 +92,9 @@ def register(data: Register):
         raise HTTPException(409, "Имя пользователя занято")
     finally:
         con.close()
-    return {"ok": True}
+    token = secrets.token_urlsafe(32)
+    user_sessions[token] = data.username
+    return {"ok": True, "username": data.username, "token": token}
 
 @app.post("/api/login")
 def login(data: Register):
@@ -100,7 +103,58 @@ def login(data: Register):
     con.close()
     if not row or not hmac.compare_digest(row["password_hash"], password_hash(data.password, row["salt"])):
         raise HTTPException(401, "Неверный логин или пароль")
-    return {"ok": True, "username": data.username}
+    token = secrets.token_urlsafe(32)
+    user_sessions[token] = data.username
+    return {"ok": True, "username": data.username, "token": token}
+
+
+def current_user(authorization: str = Header(default="")):
+    scheme, _, token = authorization.partition(" ")
+    username = user_sessions.get(token) if scheme.lower() == "bearer" else None
+    if not username:
+        raise HTTPException(401, "Войдите в профиль")
+    return username
+
+@app.get("/api/me")
+def me(authorization: str = Header(default="")):
+    return {"username": current_user(authorization)}
+
+@app.post("/api/logout")
+def logout(authorization: str = Header(default="")):
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() == "bearer": user_sessions.pop(token, None)
+    return {"ok": True}
+
+@app.get("/api/favorites")
+def get_favorites(authorization: str = Header(default="")):
+    username = current_user(authorization)
+    con = db()
+    rows = con.execute("""SELECT g.* FROM favorites f JOIN games g ON g.appid=f.appid
+                          WHERE f.username=? ORDER BY g.name""", (username,)).fetchall()
+    con.close()
+    return {"games": [dict(x) for x in rows]}
+
+@app.post("/api/favorites/{appid}")
+def add_favorite(appid: int, authorization: str = Header(default="")):
+    username = current_user(authorization)
+    con = db()
+    exists = con.execute("SELECT 1 FROM games WHERE appid=?", (appid,)).fetchone()
+    if not exists:
+        con.close()
+        raise HTTPException(404, "Игра не найдена в каталоге")
+    con.execute("INSERT OR IGNORE INTO favorites(username,appid) VALUES(?,?)", (username, appid))
+    con.commit()
+    con.close()
+    return {"ok": True}
+
+@app.delete("/api/favorites/{appid}")
+def remove_favorite(appid: int, authorization: str = Header(default="")):
+    username = current_user(authorization)
+    con = db()
+    con.execute("DELETE FROM favorites WHERE username=? AND appid=?", (username, appid))
+    con.commit()
+    con.close()
+    return {"ok": True}
 
 
 def validate_download_url(url):
