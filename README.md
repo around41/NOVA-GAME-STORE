@@ -1,18 +1,19 @@
 # NOVA GAME STORE
 
-Cyber-style game catalogue and desktop launcher starter.
+Cyber-style game catalogue and Windows desktop application.
 
 ## Current scope
-- Real game metadata import from SteamSpy (metadata only; it does not provide game installers).
-- Search and platform filters.
-- Official store links for games that are not legally redistributable.
-- SQLite for local development; PostgreSQL via DATABASE_URL for hosted deployment.
+- Searchable catalogue of real video game metadata.
+- Open game data imported from Wikidata.
+- Incremental catalogue import: up to 5,000 records per button press, with a target of 50,000 unique games.
+- Search and official information-page links.
+- SQLite for local desktop use.
 - Windows desktop EXE build through GitHub Actions.
 
-## Important
-NOVA GAME STORE does not crack games, bypass DRM, or redistribute paid games without permission. The catalogue links to official stores. Direct downloads can be added only for games/files whose licences permit redistribution.
+## Data quality
+The catalogue count reflects unique records actually saved in the local database. The 50,000 figure is a target, not a pre-filled count. Some records may have incomplete release dates, developers, or publishers. The app does not invent missing information.
 
-The 10,000-game target is not pre-filled with fake entries. The catalogue count reflects successfully imported unique records.
+The imported metadata is sourced from Wikidata. Game metadata and game files are separate: the catalogue does not provide installers or claim that commercial games are free.
 
 ## Run locally (Windows)
 1. Install Python 3.11+.
@@ -20,12 +21,10 @@ The 10,000-game target is not pre-filled with fake entries. The catalogue count 
 3. Open http://127.0.0.1:8000.
 
 ## Import catalogue
-Set `ADMIN_TOKEN`, then send:
-`POST /api/admin/sync` with header `X-Admin-Token: YOUR_TOKEN`.
-The importer requests public SteamSpy metadata. Availability/rate limits may prevent reaching 10,000 in one run.
+In the Windows desktop application, press **ЗАГРУЗИТЬ ИГРЫ**. Each run requests up to five pages of 1,000 records from the public Wikidata Query Service. Press again to continue importing the next batch. Public service availability and query limits may affect import speed.
 
-## Deploy
-See `render.yaml`. Configure `DATABASE_URL` with a PostgreSQL connection string and set a strong `ADMIN_TOKEN`.
+For hosted administration, set `ADMIN_TOKEN`, then send:
+`POST /api/admin/sync` with header `X-Admin-Token: YOUR_TOKEN`.
 
 ## Desktop build
-The workflow **Build Windows EXE** builds a Windows executable and attaches it to the workflow run. The EXE is a desktop webview wrapper around the app; the server must be hosted separately for shared online accounts/catalogue.
+The workflow **Build Windows EXE** builds a Windows executable and attaches it to the workflow run. The desktop app uses a local SQLite database on the current PC.
