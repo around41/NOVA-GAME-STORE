@@ -1,4 +1,4 @@
-import os, secrets, hashlib, hmac, sqlite3, sys
+import os, secrets, hashlib, hmac, sqlite3, sys, time, re
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Header
 from fastapi.responses import HTMLResponse
@@ -10,6 +10,15 @@ BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 STATIC_DIR = BASE_DIR / "static"
 DB = os.getenv("DATABASE_PATH", str(Path.cwd() / "nova_games.db"))
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
+WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"
+TARGET_GAMES = 50000
+PAGE_SIZE = 1000
+PAGES_PER_SYNC = 5
+HEADERS = {
+    "User-Agent": "NOVA-GAME-STORE/0.7 (game catalogue; contact: project repository)",
+    "Accept": "application/sparql-results+json",
+}
+
 app = FastAPI(title="NOVA GAME STORE")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -19,12 +28,14 @@ def db():
     con.execute("""CREATE TABLE IF NOT EXISTS games (
         appid INTEGER PRIMARY KEY, name TEXT NOT NULL, developer TEXT,
         publisher TEXT, score_rank INTEGER DEFAULT 0, store_url TEXT,
-        source TEXT DEFAULT 'SteamSpy')""")
+        source TEXT DEFAULT 'Open game data')""")
     con.execute("""CREATE TABLE IF NOT EXISTS users (
         username TEXT PRIMARY KEY, salt TEXT NOT NULL, password_hash TEXT NOT NULL)""")
     con.execute("""CREATE TABLE IF NOT EXISTS favorites (
         username TEXT NOT NULL, appid INTEGER NOT NULL,
         PRIMARY KEY(username, appid))""")
+    con.execute("""CREATE TABLE IF NOT EXISTS catalog_state (
+        key TEXT PRIMARY KEY, value TEXT NOT NULL)""")
     return con
 
 class Register(BaseModel):
@@ -51,11 +62,13 @@ def home():
 @app.get("/api/games")
 def games(q: str = "", limit: int = 100, offset: int = 0):
     con = db()
-    rows = con.execute("SELECT * FROM games WHERE name LIKE ? ORDER BY score_rank DESC, name LIMIT ? OFFSET ?",
-                       (f"%{q}%", min(max(limit,1),250), max(offset,0))).fetchall()
+    rows = con.execute(
+        "SELECT * FROM games WHERE name LIKE ? ORDER BY name LIMIT ? OFFSET ?",
+        (f"%{q}%", min(max(limit,1),250), max(offset,0))
+    ).fetchall()
     total = con.execute("SELECT COUNT(*) FROM games").fetchone()[0]
     con.close()
-    return {"total": total, "games": [dict(x) for x in rows]}
+    return {"total": total, "target": TARGET_GAMES, "games": [dict(x) for x in rows]}
 
 @app.post("/api/register")
 def register(data: Register):
@@ -87,63 +100,87 @@ def _sync_catalog():
     imported = 0
     pages = 0
     try:
-        for page in range(1, 101):
+        row = con.execute("SELECT value FROM catalog_state WHERE key='wikidata_offset'").fetchone()
+        offset = int(row["value"]) if row else 0
+        for _ in range(PAGES_PER_SYNC):
+            sparql = f"""
+            SELECT ?item ?itemLabel ?releaseDate WHERE {{
+              ?item wdt:P31/wdt:P279* wd:Q7889.
+              OPTIONAL {{ ?item wdt:P577 ?releaseDate. }}
+              SERVICE wikibase:label {{ bd:serviceParam wikibase:language "en". }}
+            }}
+            ORDER BY ?item
+            LIMIT {PAGE_SIZE}
+            OFFSET {offset}
+            """
             response = requests.get(
-                "https://steamspy.com/api.php",
-                params={"request": "all", "page": page},
-                timeout=25,
-                headers={"User-Agent": "NOVA-GAME-STORE/0.6"},
+                WIKIDATA_ENDPOINT,
+                params={"query": sparql, "format": "json"},
+                headers=HEADERS,
+                timeout=90,
             )
             response.raise_for_status()
-            payload = response.json()
-            if not isinstance(payload, dict) or not payload:
+            bindings = response.json().get("results", {}).get("bindings", [])
+            if not bindings:
                 break
             batch = []
-            for key, game in payload.items():
-                try:
-                    appid = int(game.get("appid", key))
-                except (TypeError, ValueError):
+            seen = set()
+            for item in bindings:
+                uri = item.get("item", {}).get("value", "")
+                match = re.search(r"/(Q[0-9]+)$", uri)
+                if not match:
                     continue
-                name = str(game.get("name") or "").strip()
-                if not name or name.lower() == "qa game":
+                qid = match.group(1)
+                numeric_id = int(qid[1:])
+                name = item.get("itemLabel", {}).get("value", "").strip()
+                if not name or name.startswith("Q") and name[1:].isdigit():
                     continue
+                if numeric_id in seen:
+                    continue
+                seen.add(numeric_id)
                 batch.append((
-                    appid, name, game.get("developer"), game.get("publisher"),
-                    int(game.get("score_rank") or 0),
-                    f"https://store.steampowered.com/app/{appid}/", "SteamSpy"
+                    numeric_id, name, None, None, 0,
+                    f"https://www.wikidata.org/wiki/{qid}", "Wikidata"
                 ))
             con.executemany(
                 """INSERT INTO games(appid,name,developer,publisher,score_rank,store_url,source)
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT(appid) DO UPDATE SET
-                name=excluded.name, developer=excluded.developer, publisher=excluded.publisher,
-                score_rank=excluded.score_rank, store_url=excluded.store_url""",
+                name=excluded.name, store_url=excluded.store_url, source=excluded.source""",
                 batch,
             )
             con.commit()
             imported += len(batch)
             pages += 1
-            if not batch:
+            offset += len(bindings)
+            con.execute(
+                "INSERT INTO catalog_state(key,value) VALUES('wikidata_offset',?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (str(offset),)
+            )
+            con.commit()
+            if len(bindings) < PAGE_SIZE:
                 break
+            time.sleep(0.3)
         total = con.execute("SELECT COUNT(*) FROM games").fetchone()[0]
         return {
             "ok": True, "pages": pages, "processed": imported,
-            "unique_games_in_database": total, "target": 10000,
-            "target_reached": total >= 10000,
+            "unique_games_in_database": total, "target": TARGET_GAMES,
+            "target_reached": total >= TARGET_GAMES,
+            "next_batch_available": pages > 0,
         }
     finally:
         con.close()
 
-
 @app.post("/api/sync")
 def desktop_sync():
-    # This endpoint is enabled only in the desktop EXE, whose API binds to loopback.
     if os.getenv("NOVA_DESKTOP_MODE") != "1":
         raise HTTPException(404, "Not found")
     try:
         return _sync_catalog()
     except requests.RequestException as exc:
-        raise HTTPException(502, f"SteamSpy request failed: {exc}")
-
+        raise HTTPException(502, f"Не удалось получить открытые данные каталога: {exc}")
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(502, f"Ошибка обработки данных каталога: {exc}")
 
 @app.post("/api/admin/sync")
 def sync_catalog(x_admin_token: str = Header(default="")):
@@ -152,4 +189,4 @@ def sync_catalog(x_admin_token: str = Header(default="")):
     try:
         return _sync_catalog()
     except requests.RequestException as exc:
-        raise HTTPException(502, f"SteamSpy request failed: {exc}")
+        raise HTTPException(502, f"Не удалось получить открытые данные каталога: {exc}")
