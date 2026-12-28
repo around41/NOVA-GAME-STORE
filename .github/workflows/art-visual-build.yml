@@ -26,7 +26,8 @@ jobs:
         working-directory: ART-VISUAL
         shell: pwsh
         run: |
-          (Get-Content build.gradle -Raw).Replace("version '1.9.2'", "version '0.10.65'") | Set-Content build.gradle`n          Write-Host "Legacy build target: 1.16.5; Loom: 0.10.65"
+          (Get-Content build.gradle -Raw).Replace("version '1.9.2'", "version '0.10.65'") | Set-Content build.gradle
+          Write-Host "Legacy build target: 1.16.5; Loom: 0.10.65"
           gradle build --no-daemon --stacktrace --info -PmcVersion=1.16.5 -PyarnMappings=1.16.5+build.10 -PloaderVersion=0.14.25 -PfabricApiVersion=0.42.0+1.16
       - name: Save 1.16.5 mod and API
         shell: pwsh
