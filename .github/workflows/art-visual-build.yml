@@ -11,27 +11,44 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # Legacy Minecraft 1.16.5 needs an older Loom/Gradle toolchain.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.12'
+          gradle-version: '7.6.4'
       - name: Build Minecraft 1.16.5 mod
         working-directory: ART-VISUAL
-        run: gradle build --no-daemon -PmcVersion=1.16.5 -PyarnMappings=1.16.5+build.10 -PloaderVersion=0.14.25 -PfabricApiVersion=0.42.0+1.16
+        shell: pwsh
+        run: |
+          (Get-Content build.gradle -Raw).Replace("version '1.9.2'", "version '1.1.14'") | Set-Content build.gradle
+          gradle build --no-daemon -PmcVersion=1.16.5 -PyarnMappings=1.16.5+build.10 -PloaderVersion=0.14.25 -PfabricApiVersion=0.42.0+1.16
       - name: Save 1.16.5 mod and API
         shell: pwsh
         run: |
           Copy-Item "ART-VISUAL/build/libs/art-visual-1.16.5-1.1.0.jar" "ART-VISUAL/launcher/art-visual-1.16.5.jar"
           Invoke-WebRequest "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.42.0+1.16/fabric-api-0.42.0+1.16.jar" -OutFile "ART-VISUAL/launcher/fabric-api-1.16.5.jar"
+      - name: Prepare modern Java and Gradle
+        shell: pwsh
+        run: |
+          $uri = "https://services.gradle.org/distributions/gradle-8.12-bin.zip"
+          Invoke-WebRequest $uri -OutFile "$env:RUNNER_TEMP\gradle-8.12-bin.zip"
+          Expand-Archive "$env:RUNNER_TEMP\gradle-8.12-bin.zip" "$env:RUNNER_TEMP\gradle-modern" -Force
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Build Minecraft 1.21.4 mod
         working-directory: ART-VISUAL
-        run: gradle clean build --no-daemon -PmcVersion=1.21.4 -PyarnMappings=1.21.4+build.8 -PloaderVersion=0.16.10 -PfabricApiVersion=0.119.3+1.21.4
+        shell: pwsh
+        run: |
+          (Get-Content build.gradle -Raw).Replace("version '1.1.14'", "version '1.9.2'") | Set-Content build.gradle
+          & "$env:RUNNER_TEMP\gradle-modern\gradle-8.12\bin\gradle.bat" clean build --no-daemon -PmcVersion=1.21.4 -PyarnMappings=1.21.4+build.8 -PloaderVersion=0.16.10 -PfabricApiVersion=0.119.3+1.21.4
       - name: Save 1.21.4 mod and API
         shell: pwsh
         run: |
