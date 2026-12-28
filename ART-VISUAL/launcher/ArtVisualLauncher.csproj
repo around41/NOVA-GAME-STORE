@@ -1,15 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>ART-VISUAL-Setup</AssemblyName>
-    <RootNamespace>ArtVisualLauncher</RootNamespace>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>ART-VISUAL-Setup</AssemblyName><RootNamespace>ArtVisualLauncher</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="art-visual.jar" LogicalName="ArtVisualLauncher.art-visual.jar" />
-    <EmbeddedResource Include="fabric-api.jar" LogicalName="ArtVisualLauncher.fabric-api.jar" />
+    <EmbeddedResource Include="art-visual-1.16.5.jar" LogicalName="ArtVisualLauncher.art-visual-1.16.5.jar" />
+    <EmbeddedResource Include="art-visual-1.21.4.jar" LogicalName="ArtVisualLauncher.art-visual-1.21.4.jar" />
+    <EmbeddedResource Include="fabric-api-1.16.5.jar" LogicalName="ArtVisualLauncher.fabric-api-1.16.5.jar" />
+    <EmbeddedResource Include="fabric-api-1.21.4.jar" LogicalName="ArtVisualLauncher.fabric-api-1.21.4.jar" />
   </ItemGroup>
 </Project>
