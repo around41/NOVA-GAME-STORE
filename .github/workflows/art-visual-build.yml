@@ -21,13 +21,13 @@ jobs:
           dotnet-version: '8.0.x'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '7.6.4'
+          gradle-version: '7.3.3'
       - name: Build Minecraft 1.16.5 mod
         working-directory: ART-VISUAL
         shell: pwsh
         run: |
-          (Get-Content build.gradle -Raw).Replace("version '1.9.2'", "version '1.1.14'") | Set-Content build.gradle
-          gradle build --no-daemon -PmcVersion=1.16.5 -PyarnMappings=1.16.5+build.10 -PloaderVersion=0.14.25 -PfabricApiVersion=0.42.0+1.16
+          (Get-Content build.gradle -Raw).Replace("version '1.9.2'", "version '0.10.65'") | Set-Content build.gradle`n          Write-Host "Legacy build target: 1.16.5; Loom: 0.10.65"
+          gradle build --no-daemon --stacktrace --info -PmcVersion=1.16.5 -PyarnMappings=1.16.5+build.10 -PloaderVersion=0.14.25 -PfabricApiVersion=0.42.0+1.16
       - name: Save 1.16.5 mod and API
         shell: pwsh
         run: |
@@ -47,7 +47,7 @@ jobs:
         working-directory: ART-VISUAL
         shell: pwsh
         run: |
-          (Get-Content build.gradle -Raw).Replace("version '1.1.14'", "version '1.9.2'") | Set-Content build.gradle
+          (Get-Content build.gradle -Raw).Replace("version '0.10.65'", "version '1.9.2'") | Set-Content build.gradle
           & "$env:RUNNER_TEMP\gradle-modern\gradle-8.12\bin\gradle.bat" clean build --no-daemon -PmcVersion=1.21.4 -PyarnMappings=1.21.4+build.8 -PloaderVersion=0.16.10 -PfabricApiVersion=0.119.3+1.21.4
       - name: Save 1.21.4 mod and API
         shell: pwsh
