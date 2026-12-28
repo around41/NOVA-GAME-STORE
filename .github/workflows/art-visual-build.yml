@@ -1,0 +1,52 @@
+name: ART VISUAL Windows build
+
+on:
+  push:
+    branches: [art-visual]
+    paths:
+      - 'ART-VISUAL/**'
+      - '.github/workflows/art-visual-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+
+      - name: Build Minecraft mod
+        working-directory: ART-VISUAL
+        run: gradle build --no-daemon
+
+      - name: Prepare embedded mod files
+        shell: pwsh
+        run: |
+          Copy-Item "ART-VISUAL/build/libs/art-visual-1.0.0.jar" "ART-VISUAL/launcher/art-visual.jar"
+          Invoke-WebRequest "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.115.0+1.21.1/fabric-api-0.115.0+1.21.1.jar" -OutFile "ART-VISUAL/launcher/fabric-api.jar"
+
+      - name: Build Windows installer
+        run: dotnet publish ART-VISUAL/launcher/ArtVisualLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ART-VISUAL/dist
+
+      - name: Upload EXE and mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: ART-VISUAL-Windows
+          path: |
+            ART-VISUAL/dist/ART-VISUAL-Setup.exe
+            ART-VISUAL/build/libs/art-visual-1.0.0.jar
+          if-no-files-found: error
