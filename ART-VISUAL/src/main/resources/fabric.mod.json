@@ -5,13 +5,10 @@
   "name": "ART VISUAL",
   "description": "Original visual HUD and module menu for Minecraft Java Edition.",
   "environment": "client",
-  "entrypoints": {
-    "client": ["dev.artvisual.ArtVisualClient"]
-  },
+  "entrypoints": { "client": ["dev.artvisual.ArtVisualClient"] },
   "depends": {
-    "fabricloader": ">=0.16.0",
-    "minecraft": "1.21.1",
-    "java": ">=21",
-    "fabric-api": "*"
+    "fabricloader": ">=0.12.0",
+    "minecraft": "${minecraft_version}",
+    "java": "${minecraft_version}" 
   }
 }
