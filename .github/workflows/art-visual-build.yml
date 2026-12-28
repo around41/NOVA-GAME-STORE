@@ -1,59 +1,50 @@
 name: ART VISUAL Windows build
-
 on:
   push:
     branches: [art-visual]
-    paths:
-      - 'ART-VISUAL/**'
-      - '.github/workflows/art-visual-build.yml'
+    paths: ['ART-VISUAL/**', '.github/workflows/art-visual-build.yml']
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Java 21
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - name: Set up .NET 8
-        uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12'
-
       - name: Build Minecraft 1.16.5 mod
         working-directory: ART-VISUAL
         run: gradle build --no-daemon -PmcVersion=1.16.5 -PyarnMappings=1.16.5+build.10 -PloaderVersion=0.14.25 -PfabricApiVersion=0.42.0+1.16
+      - name: Save 1.16.5 mod and API
+        shell: pwsh
+        run: |
+          Copy-Item "ART-VISUAL/build/libs/art-visual-1.16.5-1.1.0.jar" "ART-VISUAL/launcher/art-visual-1.16.5.jar"
+          Invoke-WebRequest "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.42.0+1.16/fabric-api-0.42.0+1.16.jar" -OutFile "ART-VISUAL/launcher/fabric-api-1.16.5.jar"
       - name: Build Minecraft 1.21.4 mod
         working-directory: ART-VISUAL
         run: gradle clean build --no-daemon -PmcVersion=1.21.4 -PyarnMappings=1.21.4+build.8 -PloaderVersion=0.16.10 -PfabricApiVersion=0.119.3+1.21.4
-
-      - name: Prepare embedded mod files
+      - name: Save 1.21.4 mod and API
         shell: pwsh
         run: |
-          Copy-Item "ART-VISUAL/build/libs/art-visual-1.1.0-1.21.4.jar" "ART-VISUAL/launcher/art-visual-1.21.4.jar"
-          Copy-Item "ART-VISUAL/build/libs/art-visual-1.1.0-1.16.5.jar" "ART-VISUAL/launcher/art-visual-1.16.5.jar"
+          Copy-Item "ART-VISUAL/build/libs/art-visual-1.21.4-1.1.0.jar" "ART-VISUAL/launcher/art-visual-1.21.4.jar"
           Invoke-WebRequest "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.119.3+1.21.4/fabric-api-0.119.3+1.21.4.jar" -OutFile "ART-VISUAL/launcher/fabric-api-1.21.4.jar"
-          Invoke-WebRequest "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.42.0+1.16/fabric-api-0.42.0+1.16.jar" -OutFile "ART-VISUAL/launcher/fabric-api-1.16.5.jar"
-
       - name: Build Windows installer
         run: dotnet publish ART-VISUAL/launcher/ArtVisualLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ART-VISUAL/dist
-
       - name: Upload Windows installer and versioned mods
         uses: actions/upload-artifact@v4
         with:
           name: ART-VISUAL-Windows
           path: |
             ART-VISUAL/dist/ART-VISUAL-Setup.exe
-            ART-VISUAL/build/libs/art-visual-1.1.0-1.21.4.jar
+            ART-VISUAL/launcher/art-visual-1.16.5.jar
+            ART-VISUAL/launcher/art-visual-1.21.4.jar
           if-no-files-found: error
