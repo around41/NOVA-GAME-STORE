@@ -3,36 +3,38 @@ plugins {
     id 'maven-publish'
 }
 
+def mcVersion = providers.gradleProperty('mcVersion').getOrElse('1.21.4')
+def isLegacy = mcVersion == '1.16.5'
+
 version = project.mod_version
 group = project.maven_group
 
-base {
-    archivesName = project.archives_base_name
-}
+base { archivesName = "art-visual-${mcVersion}" }
 
-repositories {
-    mavenCentral()
-}
+repositories { mavenCentral() }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    mappings "net.fabricmc:yarn:${providers.gradleProperty('yarnMappings').get()}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${providers.gradleProperty('loaderVersion').get()}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${providers.gradleProperty('fabricApiVersion').get()}"
 }
+
+sourceSets.main.java.setSrcDirs(["src/main/java/${mcVersion}"])
 
 processResources {
     inputs.property "version", project.version
+    inputs.property "minecraft_version", mcVersion
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand "version": project.version, "minecraft_version": mcVersion
     }
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+    options.release = isLegacy ? 8 : 21
 }
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = isLegacy ? JavaVersion.VERSION_1_8 : JavaVersion.VERSION_21
+    targetCompatibility = isLegacy ? JavaVersion.VERSION_1_8 : JavaVersion.VERSION_21
     withSourcesJar()
 }
