@@ -9,6 +9,6 @@
   "depends": {
     "fabricloader": ">=0.12.0",
     "minecraft": "${minecraft_version}",
-    "java": "${minecraft_version}" 
+    "fabric-api": "*"
   }
 }
