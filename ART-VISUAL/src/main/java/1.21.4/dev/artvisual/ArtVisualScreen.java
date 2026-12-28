@@ -3,30 +3,24 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
-
 public final class ArtVisualScreen extends Screen {
  private int page=0;
  public ArtVisualScreen(){super(Text.literal("ART VISUAL"));}
  protected void init(){build();}
- private void build(){clearChildren();int left=width/2-145,top=height/2-82;
-  addDrawableChild(ButtonWidget.builder(Text.literal("ОБЗОР"),b->{page=0;build();}).dimensions(left,top,90,20).build());
-  addDrawableChild(ButtonWidget.builder(Text.literal("HUD"),b->{page=1;build();}).dimensions(left+95,top,90,20).build());
-  addDrawableChild(ButtonWidget.builder(Text.literal("ИНТЕРФЕЙС"),b->{page=2;build();}).dimensions(left+190,top,100,20).build());
-  if(page==0){
-   addToggle("FPS",ArtVisualClient.showFps,()->ArtVisualClient.showFps=!ArtVisualClient.showFps,left,top+34);
-   addToggle("Координаты",ArtVisualClient.showCoordinates,()->ArtVisualClient.showCoordinates=!ArtVisualClient.showCoordinates,left,top+59);
-   addToggle("Список модулей",ArtVisualClient.showModuleList,()->ArtVisualClient.showModuleList=!ArtVisualClient.showModuleList,left,top+84);
-  }else if(page==1){
-   addToggle("Счётчик FPS",ArtVisualClient.showFps,()->ArtVisualClient.showFps=!ArtVisualClient.showFps,left,top+34);
-   addToggle("Координаты XYZ",ArtVisualClient.showCoordinates,()->ArtVisualClient.showCoordinates=!ArtVisualClient.showCoordinates,left,top+59);
-   addToggle("Панель активных модулей",ArtVisualClient.showModuleList,()->ArtVisualClient.showModuleList=!ArtVisualClient.showModuleList,left,top+84);
-  }else{
-   addDrawableChild(ButtonWidget.builder(Text.literal("Цвет: CYAN / PINK / LIME"),b->{ArtVisualClient.accent=ArtVisualClient.accent==0xFF55D9FF?0xFFFF5CC8:ArtVisualClient.accent==0xFFFF5CC8?0xFF8CFF75:0xFF55D9FF;build();}).dimensions(left,top+38,290,20).build());
-   addDrawableChild(ButtonWidget.builder(Text.literal("Сбросить цвет"),b->{ArtVisualClient.accent=0xFF55D9FF;build();}).dimensions(left,top+63,290,20).build());
-  }
-  addDrawableChild(ButtonWidget.builder(Text.literal("ЗАКРЫТЬ"),b->close()).dimensions(left,top+124,290,20).build());
+ private void build(){clearChildren();int x=width/2-160,y=height/2-105;
+  addDrawableChild(ButtonWidget.builder(Text.literal("ОБЗОР"),b->{page=0;build();}).dimensions(x,y,76,22).build());
+  addDrawableChild(ButtonWidget.builder(Text.literal("HUD"),b->{page=1;build();}).dimensions(x+80,y,76,22).build());
+  addDrawableChild(ButtonWidget.builder(Text.literal("МОДУЛИ"),b->{page=2;build();}).dimensions(x+160,y,76,22).build());
+  addDrawableChild(ButtonWidget.builder(Text.literal("ТЕМА"),b->{page=3;build();}).dimensions(x+240,y,80,22).build());
+  if(page==0){addLine("ART VISUAL CLIENT", "Клиентский интерфейс • Fabric",x,y+39);addLine("RIGHT SHIFT","Открыть это меню в любой момент",x,y+70);addLine("НАСТРОЙКИ","Автоматически сохраняются в config",x,y+101);}
+  if(page==1){toggle("FPS Counter",ArtVisualClient.showFps,()->ArtVisualClient.showFps=!ArtVisualClient.showFps,x,y+38);toggle("Координаты XYZ",ArtVisualClient.showCoordinates,()->ArtVisualClient.showCoordinates=!ArtVisualClient.showCoordinates,x,y+64);toggle("Часы мира",ArtVisualClient.showClock,()->ArtVisualClient.showClock=!ArtVisualClient.showClock,x,y+90);toggle("Направление",ArtVisualClient.showDirection,()->ArtVisualClient.showDirection=!ArtVisualClient.showDirection,x,y+116);}
+  if(page==2){toggle("Список активных модулей",ArtVisualClient.showModuleList,()->ArtVisualClient.showModuleList=!ArtVisualClient.showModuleList,x,y+38);toggle("Логотип ART VISUAL",ArtVisualClient.showBrand,()->ArtVisualClient.showBrand=!ArtVisualClient.showBrand,x,y+64);addLine("Безопасные функции","HUD и визуальные настройки без игровых читов",x,y+104);}
+  if(page==3){addDrawableChild(ButtonWidget.builder(Text.literal("CYAN  •  НЕОНОВЫЙ"),b->setAccent(0xFF55D9FF)).dimensions(x,y+42,320,22).build());addDrawableChild(ButtonWidget.builder(Text.literal("PINK  •  РОЗОВЫЙ"),b->setAccent(0xFFFF5CC8)).dimensions(x,y+70,320,22).build());addDrawableChild(ButtonWidget.builder(Text.literal("LIME  •  ЛАЙМ"),b->setAccent(0xFF8CFF75)).dimensions(x,y+98,320,22).build());}
+  addDrawableChild(ButtonWidget.builder(Text.literal("ЗАКРЫТЬ"),b->close()).dimensions(x,y+151,320,22).build());
  }
- private void addToggle(String name,boolean value,Runnable action,int x,int y){addDrawableChild(ButtonWidget.builder(Text.literal(name+"  •  "+(value?"ВКЛ":"ВЫКЛ")),b->{action.run();build();}).dimensions(x,y,290,20).build());}
- public void render(DrawContext c,int mx,int my,float d){renderBackground(c,mx,my,d);int x=width/2;c.fill(x-158,height/2-112,x+158,height/2+96,0xF0081322);c.fill(x-158,height/2-112,x+158,height/2-108,ArtVisualClient.accent);c.drawCenteredTextWithShadow(textRenderer,"ART VISUAL  /  CLIENT MENU",x,height/2-100,ArtVisualClient.accent);c.drawCenteredTextWithShadow(textRenderer,"RIGHT SHIFT  •  VERSION 2.0",x,height/2+78,0xFF7895AA);super.render(c,mx,my,d);}
+ private void setAccent(int c){ArtVisualClient.accent=c;ArtVisualClient.save();build();}
+ private void toggle(String n,boolean v,Runnable r,int x,int y){addDrawableChild(ButtonWidget.builder(Text.literal(n+"     "+(v?"● ВКЛ":"○ ВЫКЛ")),b->{r.run();ArtVisualClient.save();build();}).dimensions(x,y,320,22).build());}
+ private void addLine(String a,String b,int x,int y){addDrawableChild(ButtonWidget.builder(Text.literal(a+"  —  "+b),v->{}).dimensions(x,y,320,22).build());}
+ public void render(DrawContext c,int mx,int my,float d){renderBackground(c,mx,my,d);int x=width/2;c.fill(x-174,height/2-128,x+174,height/2+88,0xF0081322);c.fill(x-174,height/2-128,x+174,height/2-124,ArtVisualClient.accent);c.drawCenteredTextWithShadow(textRenderer,"ART VISUAL",x,height/2-115,ArtVisualClient.accent);c.drawCenteredTextWithShadow(textRenderer,"CLIENT CONTROL  /  CONFIG SAVED",x,height/2+72,0xFF7895AA);super.render(c,mx,my,d);}
  public boolean shouldPause(){return false;}
 }
